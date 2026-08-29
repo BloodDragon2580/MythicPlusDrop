@@ -1,6 +1,6 @@
 ## Interface: 120100, 120007, 120005
 ## Title: |cffd6266cMythicPlusDrop|r
-## Version: 19.1
+## Version: 19.2
 ## Notes: Info for Mythic Dungeons
 ## Notes-ruRU: Информация для подземелий М+
 ## Author: BloodDragon2580
@@ -14,6 +14,7 @@ Core.lua
 Locale.lua
 Config.lua
 
+module/ProgressTracker.lua
 module/ObjectiveTracker.lua
 module/Keystone.lua
 module/Gossip.lua

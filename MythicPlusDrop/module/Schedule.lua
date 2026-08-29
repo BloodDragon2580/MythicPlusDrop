@@ -384,38 +384,10 @@ end
 
 function Mod:CHAT_MSG_LOOT(...)
 	local lootString, _, _, _, unit = ...
-	local isKeystoneLoot = false
-	local hadSecretStringError = false
-	local isPlayerLoot = false
-
-	if lootString ~= nil then
-		local ok, result = pcall(function()
-			return string.find(lootString, "|Hitem:158923:", 1, true) ~= nil
-		end)
-		if ok then
-			isKeystoneLoot = result
-		else
-			hadSecretStringError = true
-		end
-	end
-
-	if unit ~= nil then
-		local ok, result = pcall(function()
-			return unit == UnitName("player")
-		end)
-		if ok then
-			isPlayerLoot = result
-		else
-			hadSecretStringError = true
-		end
-	end
-
-	if isKeystoneLoot or hadSecretStringError then
-		if isPlayerLoot or hadSecretStringError then
+	if string.match(lootString, "|Hitem:158923:") then
+		if UnitName("player") == unit then
 			self:CheckCurrentKeystone()
-		end
-
-		if not isPlayerLoot then
+		else
 			self:SetPartyKeystoneRequest()
 		end
 	end
@@ -510,7 +482,6 @@ function Mod:Startup()
 	self:RegisterAddOnLoaded("Blizzard_ChallengesUI")
 	self:RegisterEvent("GROUP_ROSTER_UPDATE", "SetPartyKeystoneRequest")
 	self:RegisterEvent("BAG_UPDATE")
-	self:RegisterEvent("CHAT_MSG_LOOT")
 	self:RegisterEvent("CHALLENGE_MODE_COMPLETED")
 	self:RegisterEvent("CHALLENGE_MODE_START")
 	self:RegisterEvent("CHALLENGE_MODE_MAPS_UPDATE", "CHALLENGE_MODE_UPDATED")
