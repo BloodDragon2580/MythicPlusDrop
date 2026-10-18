@@ -14,6 +14,7 @@ local function GetElapsedTime()
 end
 
 local function UpdateSplits(self, numCriteria, objectiveBlock, addObjectives)
+	if not self or not objectiveBlock or type(self.ShouldShowCriteria) ~= "function" then return end
 	local scenarioType = select(10, C_Scenario.GetInfo())
 	if not self:ShouldShowCriteria() or not Mod.splits or not Mod.splitNames or scenarioType ~= LE_SCENARIO_TYPE_CHALLENGE_MODE then return end
 	if not SCENARIO_TRACKER_MODULE or not objectiveBlock or not objectiveBlock.lines then return end
@@ -176,7 +177,9 @@ function Mod:SCENARIO_CRITERIA_UPDATE()
 				end
 			end
 		end
-		UpdateSplits(ScenarioObjectiveTracker, numCriteria, ScenarioObjectiveTracker.ObjectivesBlock)
+		if ScenarioObjectiveTracker then
+			UpdateSplits(ScenarioObjectiveTracker, numCriteria, ScenarioObjectiveTracker.ObjectivesBlock)
+		end
 	end
 end
 
@@ -205,8 +208,16 @@ function Mod:Startup()
 	self:RegisterEvent("CHALLENGE_MODE_RESET")
 	self:RegisterEvent("SCENARIO_UPDATE")
 	self:SCENARIO_UPDATE()
-	hooksecurefunc(ScenarioObjectiveTracker, "UpdateCriteria", UpdateSplits)
+	self:RegisterAddOnLoaded("Blizzard_ObjectiveTracker")
 	Addon.Config:RegisterCallback('splitsFormat', function()
-		UpdateSplits(ScenarioObjectiveTracker, nil, ScenarioObjectiveTracker.ObjectivesBlock)
+		if ScenarioObjectiveTracker then
+			UpdateSplits(ScenarioObjectiveTracker, nil, ScenarioObjectiveTracker.ObjectivesBlock)
+		end
 	end)
+end
+
+function Mod:Blizzard_ObjectiveTracker()
+	if ScenarioObjectiveTracker and type(ScenarioObjectiveTracker.UpdateCriteria) == "function" then
+		hooksecurefunc(ScenarioObjectiveTracker, "UpdateCriteria", UpdateSplits)
+	end
 end

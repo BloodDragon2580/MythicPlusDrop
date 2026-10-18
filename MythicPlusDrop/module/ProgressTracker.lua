@@ -10,6 +10,12 @@ local function OnTooltipSetUnit(tooltip)
 
 		local actualValue, percentValue, percentValueString = C_ScenarioInfo.GetUnitCriteriaProgressValues("mouseover")
 
+		-- Midnight may hide these values for units with restricted identity.
+		-- Do not inspect or format secret combat values in addon Lua.
+		if issecretvalue and (issecretvalue(actualValue) or issecretvalue(percentValueString)) then
+			return
+		end
+
 		if actualValue and percentValueString then
 			local forcesFormat = "(%s)"
 			local text
@@ -40,11 +46,13 @@ local function ProgressBar_SetValue(self, percent)
 	if scenarioType ~= LE_SCENARIO_TYPE_CHALLENGE_MODE then return end
 
 	local numCriteria = select(3, C_Scenario.GetStepInfo())
+	if type(numCriteria) ~= "number" then return end
 	local criteriaInfo
 
 	for criteriaIndex = 1, numCriteria do
 		local cInfo = C_ScenarioInfo.GetCriteriaInfo(criteriaIndex)
-		if cInfo and cInfo.isWeightedProgress then
+		if cInfo and (not issecretvalue or not issecretvalue(cInfo.isWeightedProgress))
+				and cInfo.isWeightedProgress then
 			criteriaInfo = cInfo
 			break
 		end
@@ -54,9 +62,11 @@ local function ProgressBar_SetValue(self, percent)
 
 	local totalQuantity = criteriaInfo.totalQuantity
 	local quantityString = criteriaInfo.quantityString
-	local currentQuantity = quantityString and tonumber( quantityString:match("%d+") )
+	if issecretvalue and (issecretvalue(totalQuantity) or issecretvalue(quantityString)) then return end
+	local currentQuantity = type(quantityString) == "string" and tonumber(quantityString:match("%d+"))
 
-	if currentQuantity and totalQuantity then
+	if currentQuantity and type(totalQuantity) == "number" and totalQuantity > 0
+			and self and self.Bar and self.Bar.Label then
 		if Addon.Config.progressFormat == 1 then
 			self.Bar.Label:SetFormattedText("%.2f%%", currentQuantity/totalQuantity*100)
 		elseif Addon.Config.progressFormat == 2 then
@@ -77,6 +87,7 @@ local function FindProgressBar()
 
 	if progressBar then return end
 
+	if not ScenarioObjectiveTracker then return end
 	local usedBars = ScenarioObjectiveTracker.usedProgressBars or {}
 
 	for _, bar in pairs(usedBars) do
@@ -88,7 +99,7 @@ local function FindProgressBar()
 	end
 end
 
-hooksecurefunc(ScenarioObjectiveTracker.ObjectivesBlock, "AddProgressBar", FindProgressBar )
+-- Hook after Blizzard_ObjectiveTracker has loaded; it may not exist at TOC load time.
 
 local function DeathCount_OnEnter(self)
 	local parent = self:GetParent()
@@ -101,7 +112,9 @@ local function DeathCount_OnEnter(self)
 	local list = {}
 	for playerGUID, count in pairs(playerDeaths) do
 		local _, classFileName, _, _, _, name = GetPlayerInfoByGUID(playerGUID)
-		table.insert(list, { count = count, name = name, classFileName = classFileName })
+		if issecretvalue and issecretvalue(name) then name = nil end
+		if issecretvalue and issecretvalue(classFileName) then classFileName = nil end
+		table.insert(list, { count = count, name = name or UNKNOWN, classFileName = classFileName })
 	end
 
 	table.sort(list, function(a, b)
@@ -113,7 +126,7 @@ local function DeathCount_OnEnter(self)
 	end)
 
 	for _,item in ipairs(list) do
-		local color = not issecretvalue(item.classFileName) and RAID_CLASS_COLORS[item.classFileName] or HIGHLIGHT_FONT_COLOR
+		local color = (item.classFileName and RAID_CLASS_COLORS[item.classFileName]) or HIGHLIGHT_FONT_COLOR
 		GameTooltip:AddDoubleLine(item.name, item.count, color.r, color.g, color.b, HIGHLIGHT_FONT_COLOR:GetRGB())
 	end
 
@@ -123,12 +136,15 @@ end
 local function StorePlayerGUIDs()
 	wipe(playerGUIDs)
 
-	playerGUIDs[UnitGUID("player")] = "player"
+	local selfGUID = UnitGUID("player")
+	if selfGUID and (not issecretvalue or not issecretvalue(selfGUID)) then
+		playerGUIDs[selfGUID] = "player"
+	end
 
 	for i = 1, 4 do
 		local unit = "party"..i
 		local playerGUID = UnitGUID(unit)
-		if playerGUID then
+		if playerGUID and (not issecretvalue or not issecretvalue(playerGUID)) then
 			playerGUIDs[playerGUID] = unit
 		end
 	end
@@ -160,7 +176,16 @@ function Mod:UNIT_DIED(unitGUID)
 end
 
 function Mod:Blizzard_ObjectiveTracker()
-	ScenarioObjectiveTracker.ChallengeModeBlock.DeathCount:SetScript("OnEnter", DeathCount_OnEnter)
+	if not ScenarioObjectiveTracker then return end
+	local objectives = ScenarioObjectiveTracker.ObjectivesBlock
+	if objectives and type(objectives.AddProgressBar) == "function" then
+		hooksecurefunc(objectives, "AddProgressBar", FindProgressBar)
+		FindProgressBar()
+	end
+	local challenge = ScenarioObjectiveTracker.ChallengeModeBlock
+	if challenge and challenge.DeathCount then
+		challenge.DeathCount:SetScript("OnEnter", DeathCount_OnEnter)
+	end
 end
 
 function Mod:Startup()
