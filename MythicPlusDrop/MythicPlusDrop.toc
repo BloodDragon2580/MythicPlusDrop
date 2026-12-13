@@ -1,6 +1,6 @@
-## Interface: 120100, 120007, 120005, 120105, 120107
+## Interface: 120100, 120007, 120005, 120105, 120107, 120200
 ## Title: |cffd6266cMythicPlusDrop|r
-## Version: 19.5
+## Version: 19.6
 ## Notes: Info for Mythic Dungeons
 ## Notes-ruRU: Информация для подземелий М+
 ## Author: BloodDragon2580
